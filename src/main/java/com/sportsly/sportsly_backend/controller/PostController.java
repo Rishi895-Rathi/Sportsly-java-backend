@@ -17,6 +17,7 @@ public class PostController {
     @Autowired
     private PostService postService;
 
+    // Endpoint to retrieve the main post feed
     @GetMapping("/feed")
     public ResponseEntity<List<PostResponseDTO>> getFeed(@RequestParam(required = false) Long userId) {
         // userId is optional, represents the currently logged in user to check if they liked a post
@@ -24,12 +25,14 @@ public class PostController {
         return ResponseEntity.ok(feed);
     }
 
+    // Endpoint to create a new post
     @PostMapping
     public ResponseEntity<PostResponseDTO> createPost(@RequestBody CreatePostRequestDTO request) {
         PostResponseDTO newPost = postService.createPost(request);
         return ResponseEntity.ok(newPost);
     }
 
+    // Endpoint to toggle the like status of a specific post
     @PostMapping("/{postId}/like")
     public ResponseEntity<Void> toggleLike(@PathVariable Long postId, @RequestParam Long userId) {
         postService.toggleLike(postId, userId);

@@ -26,6 +26,7 @@ public class PostService {
     @Autowired
     private UserRepository userRepository;
 
+    // Retrieves the latest posts to display on the user feed, checking if the current user has liked them
     public List<PostResponseDTO> getFeed(Long currentUserId) {
         User currentUser = currentUserId != null ? userRepository.findById(currentUserId).orElse(null) : null;
         
@@ -66,6 +67,7 @@ public class PostService {
         }).collect(Collectors.toList());
     }
 
+    // Creates a new post for a user (Text, Photo, Article, or Tournament)
     public PostResponseDTO createPost(CreatePostRequestDTO request) {
         User user = userRepository.findById(request.getUserId())
                 .orElseThrow(() -> new RuntimeException("User not found"));
@@ -92,6 +94,7 @@ public class PostService {
                 .build();
     }
 
+    // Toggles the like status of a user on a specific post (likes if unliked, unlikes if liked)
     public void toggleLike(Long postId, Long userId) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new RuntimeException("User not found"));
