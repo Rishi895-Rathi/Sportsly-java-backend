@@ -1,0 +1,38 @@
+package com.sportsly.sportsly_backend.controller;
+
+import com.sportsly.sportsly_backend.dto.CreatePostRequestDTO;
+import com.sportsly.sportsly_backend.dto.PostResponseDTO;
+import com.sportsly.sportsly_backend.service.PostService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/posts")
+@CrossOrigin(origins = "*") // Allow requests from Next.js frontend
+public class PostController {
+
+    @Autowired
+    private PostService postService;
+
+    @GetMapping("/feed")
+    public ResponseEntity<List<PostResponseDTO>> getFeed(@RequestParam(required = false) Long userId) {
+        // userId is optional, represents the currently logged in user to check if they liked a post
+        List<PostResponseDTO> feed = postService.getFeed(userId);
+        return ResponseEntity.ok(feed);
+    }
+
+    @PostMapping
+    public ResponseEntity<PostResponseDTO> createPost(@RequestBody CreatePostRequestDTO request) {
+        PostResponseDTO newPost = postService.createPost(request);
+        return ResponseEntity.ok(newPost);
+    }
+
+    @PostMapping("/{postId}/like")
+    public ResponseEntity<Void> toggleLike(@PathVariable Long postId, @RequestParam Long userId) {
+        postService.toggleLike(postId, userId);
+        return ResponseEntity.ok().build();
+    }
+}
