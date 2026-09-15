@@ -29,4 +29,13 @@ public class User {
     private String avatarUrl;
     
     private boolean isVerified;
+    
+    private String subtitle;
+    
+    private String location;
+    
+    private String sports;
+    
+    @Column(columnDefinition = "TEXT")
+    private String about;
 }

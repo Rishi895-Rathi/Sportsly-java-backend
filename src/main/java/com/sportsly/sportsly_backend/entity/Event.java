@@ -23,12 +23,25 @@ public class Event {
 
     private String title;
 
-    @Column(columnDefinition = "TEXT")
-    private String description;
+    private String date;
+    
+    private String time;
+    
+    private String regOpen;
+    
+    private String regClose;
 
-    private String location;
+    private String venue;
 
-    private LocalDateTime eventDate;
+    private Integer participants;
+    
+    private String category;
+    
+    private String hostName;
+    
+    private String hostAvatar;
+    
+    private String image;
 
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "organizer_id")

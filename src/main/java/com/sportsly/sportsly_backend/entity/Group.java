@@ -19,6 +19,12 @@ public class Group {
     private Long id;
 
     private String name;
+    
+    private String members; // e.g., '12.5k'
+    
+    private String type; // 'Public' or 'Private'
+    
+    private String sport;
 
     @Column(columnDefinition = "TEXT")
     private String description;
