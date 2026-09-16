@@ -16,6 +16,12 @@ public class TournamentController {
     @Autowired
     private TournamentRepository tournamentRepository;
 
+    @Autowired
+    private com.sportsly.sportsly_backend.repository.TournamentApplicationRepository applicationRepository;
+    
+    @Autowired
+    private com.sportsly.sportsly_backend.repository.UserRepository userRepository;
+
     // Retrieves a list of all tournaments
     @GetMapping
     public ResponseEntity<List<Tournament>> getAllTournaments() {
@@ -26,5 +32,32 @@ public class TournamentController {
     @PostMapping
     public ResponseEntity<Tournament> createTournament(@RequestBody Tournament tournament) {
         return ResponseEntity.ok(tournamentRepository.save(tournament));
+    }
+
+    // Apply to a tournament
+    @PostMapping("/{tournamentId}/apply")
+    public ResponseEntity<com.sportsly.sportsly_backend.entity.TournamentApplication> applyToTournament(
+            @PathVariable Long tournamentId, 
+            @RequestParam Long userId, 
+            @RequestBody String answers) {
+            
+        Tournament tournament = tournamentRepository.findById(tournamentId).orElseThrow();
+        com.sportsly.sportsly_backend.entity.User user = userRepository.findById(userId).orElseThrow();
+        
+        com.sportsly.sportsly_backend.entity.TournamentApplication application = com.sportsly.sportsly_backend.entity.TournamentApplication.builder()
+                .tournament(tournament)
+                .user(user)
+                .status("Pending")
+                .customAnswers(answers)
+                .build();
+                
+        return ResponseEntity.ok(applicationRepository.save(application));
+    }
+    
+    // Get applications for a tournament
+    @GetMapping("/{tournamentId}/applications")
+    public ResponseEntity<List<com.sportsly.sportsly_backend.entity.TournamentApplication>> getApplications(@PathVariable Long tournamentId) {
+        Tournament tournament = tournamentRepository.findById(tournamentId).orElseThrow();
+        return ResponseEntity.ok(applicationRepository.findByTournament(tournament));
     }
 }
