@@ -15,13 +15,35 @@ public class UserController {
 
     @Autowired
     private UserRepository userRepository;
+    
+    @Autowired
+    private com.sportsly.sportsly_backend.repository.FollowerRepository followerRepository;
 
-    // Endpoint to retrieve a specific user's profile details by ID
-    @GetMapping("/{id}")
-    public ResponseEntity<User> getUserProfile(@PathVariable Long id) {
-        return userRepository.findById(id)
+    // Retrieves profile details of a specific user
+    @GetMapping("/{userId}")
+    public ResponseEntity<User> getUserProfile(@PathVariable Long userId) {
+        return userRepository.findById(userId)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
+    }
+
+    // Toggle follow status
+    @PostMapping("/{followedId}/follow")
+    public ResponseEntity<Void> toggleFollow(@PathVariable Long followedId, @RequestParam Long followerId) {
+        User followed = userRepository.findById(followedId).orElseThrow();
+        User follower = userRepository.findById(followerId).orElseThrow();
+        
+        followerRepository.findByFollowerUserAndFollowedUser(follower, followed).ifPresentOrElse(
+                followerRepository::delete,
+                () -> {
+                    com.sportsly.sportsly_backend.entity.Follower follow = com.sportsly.sportsly_backend.entity.Follower.builder()
+                            .followerUser(follower)
+                            .followedUser(followed)
+                            .build();
+                    followerRepository.save(follow);
+                }
+        );
+        return ResponseEntity.ok().build();
     }
 
     // Endpoint to retrieve a list of all registered users
