@@ -53,6 +53,9 @@ public class Tournament {
     
     private String reqLocation;
 
+    @Column(columnDefinition = "TEXT")
+    private String customQuestions; // JSON string of custom questions
+
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "organizer_id")
     private User organizer;
