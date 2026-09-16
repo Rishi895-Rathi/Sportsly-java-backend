@@ -38,6 +38,21 @@ public class Tournament {
     @Column(columnDefinition = "TEXT")
     private String description;
 
+    private String img;
+
+    private String lifecycle; // 'Registration Open', 'Registration Closed', 'Ongoing', 'Completed'
+
+    // Eligibility Criteria
+    private Integer minAge;
+    
+    private Integer maxAge;
+    
+    private String gender; // 'Male', 'Female', 'Any'
+    
+    private String experienceLevel; // 'Beginner', 'Intermediate', 'Pro', 'Any'
+    
+    private String reqLocation;
+
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "organizer_id")
     private User organizer;
