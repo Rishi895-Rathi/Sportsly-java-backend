@@ -34,6 +34,20 @@ public class TournamentController {
         return ResponseEntity.ok(tournamentRepository.save(tournament));
     }
 
+    // Updates a tournament
+    @PutMapping("/{tournamentId}")
+    public ResponseEntity<Tournament> updateTournament(
+            @PathVariable Long tournamentId,
+            @RequestBody Tournament tournamentDetails) {
+        Tournament tournament = tournamentRepository.findById(tournamentId).orElseThrow();
+        
+        tournament.setCustomQuestions(tournamentDetails.getCustomQuestions());
+        tournament.setLifecycle(tournamentDetails.getLifecycle());
+        // Additional updates can be applied here
+        
+        return ResponseEntity.ok(tournamentRepository.save(tournament));
+    }
+
     // Apply to a tournament
     @PostMapping("/{tournamentId}/apply")
     public ResponseEntity<com.sportsly.sportsly_backend.entity.TournamentApplication> applyToTournament(
@@ -59,5 +73,15 @@ public class TournamentController {
     public ResponseEntity<List<com.sportsly.sportsly_backend.entity.TournamentApplication>> getApplications(@PathVariable Long tournamentId) {
         Tournament tournament = tournamentRepository.findById(tournamentId).orElseThrow();
         return ResponseEntity.ok(applicationRepository.findByTournament(tournament));
+    }
+
+    // Update application status
+    @PostMapping("/applications/{applicationId}/status")
+    public ResponseEntity<com.sportsly.sportsly_backend.entity.TournamentApplication> updateApplicationStatus(
+            @PathVariable Long applicationId,
+            @RequestParam String status) {
+        com.sportsly.sportsly_backend.entity.TournamentApplication application = applicationRepository.findById(applicationId).orElseThrow();
+        application.setStatus(status);
+        return ResponseEntity.ok(applicationRepository.save(application));
     }
 }
