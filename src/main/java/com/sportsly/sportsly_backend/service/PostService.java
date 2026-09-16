@@ -54,6 +54,15 @@ public class PostService {
                 }
             }
 
+            List<com.sportsly.sportsly_backend.dto.CommentDTO> commentsList = post.getComments().stream().map(comment -> 
+                com.sportsly.sportsly_backend.dto.CommentDTO.builder()
+                        .id(comment.getId())
+                        .name(comment.getUser().getFullName() != null ? comment.getUser().getFullName() : comment.getUser().getUsername())
+                        .avatar(comment.getUser().getAvatarUrl())
+                        .text(comment.getContent())
+                        .build()
+            ).collect(Collectors.toList());
+
             return PostResponseDTO.builder()
                     .id(post.getId())
                     .img(post.getImageUrl())
@@ -63,6 +72,7 @@ public class PostService {
                     .caption(caption)
                     .likes(likesCount)
                     .hasLiked(hasLiked)
+                    .commentsList(commentsList)
                     .build();
         }).collect(Collectors.toList());
     }
@@ -108,5 +118,22 @@ public class PostService {
                     postLikeRepository.save(newLike);
                 }
         );
+    }
+
+    // Adds a comment to a specific post
+    public void addComment(Long postId, Long userId, String content) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+        Post post = postRepository.findById(postId)
+                .orElseThrow(() -> new RuntimeException("Post not found"));
+        
+        com.sportsly.sportsly_backend.entity.Comment comment = com.sportsly.sportsly_backend.entity.Comment.builder()
+                .post(post)
+                .user(user)
+                .content(content)
+                .build();
+                
+        post.getComments().add(comment);
+        postRepository.save(post);
     }
 }

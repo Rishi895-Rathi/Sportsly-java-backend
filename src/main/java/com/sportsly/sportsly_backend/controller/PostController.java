@@ -38,4 +38,11 @@ public class PostController {
         postService.toggleLike(postId, userId);
         return ResponseEntity.ok().build();
     }
+
+    // Endpoint to add a comment to a specific post
+    @PostMapping("/{postId}/comment")
+    public ResponseEntity<Void> addComment(@PathVariable Long postId, @RequestParam Long userId, @RequestBody String content) {
+        postService.addComment(postId, userId, content);
+        return ResponseEntity.ok().build();
+    }
 }

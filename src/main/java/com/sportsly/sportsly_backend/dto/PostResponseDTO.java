@@ -14,4 +14,5 @@ public class PostResponseDTO {
     private String caption;
     private long likes;
     private boolean hasLiked;
+    private java.util.List<CommentDTO> commentsList;
 }
