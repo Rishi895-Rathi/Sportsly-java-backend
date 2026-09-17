@@ -27,6 +27,8 @@ public class Tournament {
     
     private String date;
     
+    private String time;
+    
     private String location;
     
     private Integer participants;
@@ -40,7 +42,7 @@ public class Tournament {
 
     private String img;
 
-    private String lifecycle; // 'Registration Open', 'Registration Closed', 'Ongoing', 'Completed'
+    private String lifecycle; // 'Active', 'Registration Closed', 'Ongoing', 'Completed'
 
     // Eligibility Criteria
     private Integer minAge;
@@ -49,7 +51,9 @@ public class Tournament {
     
     private String gender; // 'Male', 'Female', 'Any'
     
-    private String experienceLevel; // 'Beginner', 'Intermediate', 'Pro', 'Any'
+    private String experienceLevel; // 'Beginner', 'Intermediate', 'Advanced', 'Professional', 'Any'
+    
+    private Integer minYearsExperience;
     
     private String reqLocation;
 
