@@ -61,7 +61,7 @@ public class TournamentController {
         com.sportsly.sportsly_backend.entity.TournamentApplication application = com.sportsly.sportsly_backend.entity.TournamentApplication.builder()
                 .tournament(tournament)
                 .user(user)
-                .status("Pending")
+                .status(com.sportsly.sportsly_backend.enums.ApplicationStatus.PENDING_REVIEW)
                 .customAnswers(answers)
                 .build();
                 
@@ -81,7 +81,7 @@ public class TournamentController {
             @PathVariable Long applicationId,
             @RequestParam String status) {
         com.sportsly.sportsly_backend.entity.TournamentApplication application = applicationRepository.findById(applicationId).orElseThrow();
-        application.setStatus(status);
+        application.setStatus(com.sportsly.sportsly_backend.enums.ApplicationStatus.valueOf(status));
         return ResponseEntity.ok(applicationRepository.save(application));
     }
 }

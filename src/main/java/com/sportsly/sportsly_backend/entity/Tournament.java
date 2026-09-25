@@ -42,16 +42,19 @@ public class Tournament {
 
     private String img;
 
-    private String lifecycle; // 'Active', 'Registration Closed', 'Ongoing', 'Completed'
+    @Enumerated(EnumType.STRING)
+    private com.sportsly.sportsly_backend.enums.TournamentLifecycle lifecycle;
 
     // Eligibility Criteria
     private Integer minAge;
     
     private Integer maxAge;
     
-    private String gender; // 'Male', 'Female', 'Any'
+    @Enumerated(EnumType.STRING)
+    private com.sportsly.sportsly_backend.enums.GenderRequirement gender;
     
-    private String experienceLevel; // 'Beginner', 'Intermediate', 'Advanced', 'Professional', 'Any'
+    @Enumerated(EnumType.STRING)
+    private com.sportsly.sportsly_backend.enums.ExperienceLevel experienceLevel;
     
     private Integer minYearsExperience;
     

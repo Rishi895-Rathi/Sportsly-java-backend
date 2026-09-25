@@ -19,7 +19,7 @@ public class User {
     private Long id;
 
     private String username;
-    
+
     private String email;
 
     private String password;
@@ -34,8 +34,19 @@ public class User {
     
     private String location;
     
-    private String sports;
+    @ElementCollection(fetch = FetchType.EAGER)
+    private java.util.List<String> sports;
     
     @Column(columnDefinition = "TEXT")
     private String about;
+
+    private Integer age;
+
+    @Enumerated(EnumType.STRING)
+    private com.sportsly.sportsly_backend.enums.GenderRequirement gender;
+
+    @Enumerated(EnumType.STRING)
+    private com.sportsly.sportsly_backend.enums.ExperienceLevel experienceLevel;
+
+    private Integer yearsExperience;
 }

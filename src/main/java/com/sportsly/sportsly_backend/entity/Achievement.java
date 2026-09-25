@@ -22,7 +22,8 @@ public class Achievement {
     
     private String year;
     
-    private String medal;
+    @Enumerated(EnumType.STRING)
+    private com.sportsly.sportsly_backend.enums.MedalType medal;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id", nullable = false)

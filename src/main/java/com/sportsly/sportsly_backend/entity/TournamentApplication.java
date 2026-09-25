@@ -29,7 +29,8 @@ public class TournamentApplication {
     @JoinColumn(name = "user_id", nullable = false)
     private User user;
 
-    private String status; // 'Pending', 'Approved', 'Rejected'
+    @Enumerated(EnumType.STRING)
+    private com.sportsly.sportsly_backend.enums.ApplicationStatus status;
     
     @Column(columnDefinition = "TEXT")
     private String customAnswers; // e.g., JSON string
