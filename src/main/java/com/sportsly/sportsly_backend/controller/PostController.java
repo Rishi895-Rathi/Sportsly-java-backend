@@ -20,9 +20,16 @@ public class PostController {
     // Endpoint to retrieve the main post feed
     @GetMapping("/feed")
     public ResponseEntity<List<PostResponseDTO>> getFeed(@RequestParam(required = false) Long userId) {
-        // userId is optional, represents the currently logged in user to check if they liked a post
         List<PostResponseDTO> feed = postService.getFeed(userId);
         return ResponseEntity.ok(feed);
+    }
+
+    // Endpoint to retrieve posts authored by a specific user ID or username
+    @GetMapping("/user/{userIdOrUsername}")
+    public ResponseEntity<List<PostResponseDTO>> getUserPosts(
+            @PathVariable String userIdOrUsername,
+            @RequestParam(required = false) Long viewerId) {
+        return ResponseEntity.ok(postService.getUserPosts(userIdOrUsername, viewerId));
     }
 
     // Endpoint to create a new post

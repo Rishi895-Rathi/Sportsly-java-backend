@@ -9,7 +9,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
-import java.util.Optional;
 
 @RestController
 @RequestMapping("/api/achievements")
@@ -22,14 +21,14 @@ public class AchievementController {
     @Autowired
     private UserRepository userRepository;
 
-    // Get all achievements for a user
+    // Retrieves all achievements for a user ordered from newest to oldest
     @GetMapping("/user/{userId}")
     public ResponseEntity<List<Achievement>> getUserAchievements(@PathVariable Long userId) {
         User user = userRepository.findById(userId).orElseThrow();
-        return ResponseEntity.ok(achievementRepository.findByUser(user));
+        return ResponseEntity.ok(achievementRepository.findByUserOrderByCreatedAtDesc(user));
     }
 
-    // Add a new achievement
+    // Creates a new achievement (including optional image URL) for a user
     @PostMapping
     public ResponseEntity<Achievement> addAchievement(@RequestParam Long userId, @RequestBody Achievement achievement) {
         User user = userRepository.findById(userId).orElseThrow();
@@ -37,17 +36,18 @@ public class AchievementController {
         return ResponseEntity.ok(achievementRepository.save(achievement));
     }
 
-    // Edit an achievement
+    // Updates an existing achievement's title, year, medal, or image URL
     @PutMapping("/{id}")
     public ResponseEntity<Achievement> updateAchievement(@PathVariable Long id, @RequestBody Achievement updatedAchievement) {
         Achievement achievement = achievementRepository.findById(id).orElseThrow();
-        achievement.setTitle(updatedAchievement.getTitle());
-        achievement.setYear(updatedAchievement.getYear());
-        achievement.setMedal(updatedAchievement.getMedal());
+        if (updatedAchievement.getTitle() != null) achievement.setTitle(updatedAchievement.getTitle());
+        if (updatedAchievement.getYear() != null) achievement.setYear(updatedAchievement.getYear());
+        if (updatedAchievement.getMedal() != null) achievement.setMedal(updatedAchievement.getMedal());
+        if (updatedAchievement.getImg() != null) achievement.setImg(updatedAchievement.getImg());
         return ResponseEntity.ok(achievementRepository.save(achievement));
     }
 
-    // Delete an achievement
+    // Deletes an achievement by its ID
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteAchievement(@PathVariable Long id) {
         achievementRepository.deleteById(id);
