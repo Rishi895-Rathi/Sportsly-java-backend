@@ -7,6 +7,7 @@ import com.sportsly.sportsly_backend.enums.NotificationType;
 import com.sportsly.sportsly_backend.repository.FollowerRepository;
 import com.sportsly.sportsly_backend.repository.NotificationRepository;
 import com.sportsly.sportsly_backend.repository.UserRepository;
+import com.sportsly.sportsly_backend.security.SecurityUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.ResponseEntity;
@@ -33,6 +34,15 @@ public class UserController {
     @Autowired
     private NotificationRepository notificationRepository;
 
+    // Retrieves the currently authenticated user's profile
+    @GetMapping("/me")
+    public ResponseEntity<User> getCurrentUserProfile() {
+        Long currentUserId = SecurityUtils.requireCurrentUserId();
+        return userRepository.findById(currentUserId)
+                .map(ResponseEntity::ok)
+                .orElse(ResponseEntity.notFound().build());
+    }
+
     // Retrieves profile details of a user by numeric ID or username (ignoring optional leading '@')
     @GetMapping("/{userIdOrUsername}")
     public ResponseEntity<User> getUserProfile(@PathVariable String userIdOrUsername) {
@@ -51,33 +61,36 @@ public class UserController {
                 .orElse(ResponseEntity.notFound().build());
     }
 
-    // Retrieves a user record by email address
+    // Retrieves the authenticated user's record by email address, preventing lookups of other users' emails
     @GetMapping("/by-email")
     public ResponseEntity<User> getUserByEmail(@RequestParam String email) {
         if (email == null || email.isBlank()) {
             return ResponseEntity.badRequest().build();
         }
-        return userRepository.findByEmailIgnoreCase(email.trim().toLowerCase())
-                .map(ResponseEntity::ok)
-                .orElse(ResponseEntity.notFound().build());
+        User target = userRepository.findByEmailIgnoreCase(email.trim().toLowerCase()).orElse(null);
+        if (target == null) {
+            return ResponseEntity.notFound().build();
+        }
+        SecurityUtils.assertOwner(target.getId());
+        return ResponseEntity.ok(target);
     }
 
-    // Retrieves suggested athletes excluding the specified user ID up to the requested limit
+    // Retrieves suggested athletes excluding the authenticated user up to the requested limit
     @GetMapping("/suggested")
-    public ResponseEntity<List<User>> getSuggestedAthletes(
-            @RequestParam Long excludeUserId,
-            @RequestParam(defaultValue = "5") int limit) {
+    public ResponseEntity<List<User>> getSuggestedAthletes(@RequestParam(defaultValue = "5") int limit) {
+        Long currentUserId = SecurityUtils.requireCurrentUserId();
         int fetchSize = Math.max(1, Math.min(limit, 50));
         List<User> athletes = userRepository.findAllByOrderByCreatedAtDesc(PageRequest.of(0, fetchSize))
                 .stream()
-                .filter(u -> !u.getId().equals(excludeUserId))
+                .filter(u -> !u.getId().equals(currentUserId))
                 .collect(Collectors.toList());
         return ResponseEntity.ok(athletes);
     }
 
-    // Toggles follow status between two users and sends a follow notification when followed
+    // Toggles follow status from the authenticated user to the target user and sends a follow notification
     @PostMapping("/{followedId}/follow")
-    public ResponseEntity<Void> toggleFollow(@PathVariable Long followedId, @RequestParam Long followerId) {
+    public ResponseEntity<Void> toggleFollow(@PathVariable Long followedId) {
+        Long followerId = SecurityUtils.requireCurrentUserId();
         if (followerId.equals(followedId)) {
             return ResponseEntity.badRequest().build();
         }
@@ -102,15 +115,16 @@ public class UserController {
         return ResponseEntity.ok().build();
     }
 
-    // Retrieves a list of all registered users
+    // Retrieves a list of all registered users for authenticated requests
     @GetMapping
     public ResponseEntity<List<User>> getAllUsers() {
         return ResponseEntity.ok(userRepository.findAll());
     }
 
-    // Updates a user's profile fields and validates username changes for format and uniqueness
+    // Updates the authenticated user's own profile fields and validates username changes
     @PutMapping("/{id}")
     public ResponseEntity<?> updateUserProfile(@PathVariable Long id, @RequestBody User userDetails) {
+        SecurityUtils.assertOwner(id);
         Optional<User> userOpt = userRepository.findById(id);
         if (userOpt.isEmpty()) {
             return ResponseEntity.notFound().build();
@@ -140,7 +154,6 @@ public class UserController {
         if (userDetails.getGender() != null) user.setGender(userDetails.getGender());
         if (userDetails.getExperienceLevel() != null) user.setExperienceLevel(userDetails.getExperienceLevel());
         if (userDetails.getYearsExperience() != null) user.setYearsExperience(userDetails.getYearsExperience());
-        if (userDetails.getIsVerified() != null) user.setIsVerified(userDetails.getIsVerified());
 
         return ResponseEntity.ok(userRepository.save(user));
     }

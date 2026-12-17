@@ -138,9 +138,9 @@ public class PostService {
                 .collect(Collectors.toList());
     }
 
-    // Creates a new post for a user and dispatches mention notifications if applicable
-    public PostResponseDTO createPost(CreatePostRequestDTO request) {
-        User user = userRepository.findById(request.getUserId())
+    // Creates a new post for the authenticated user and dispatches mention notifications if applicable
+    public PostResponseDTO createPost(Long userId, CreatePostRequestDTO request) {
+        User user = userRepository.findById(userId)
                 .orElseThrow(() -> new RuntimeException("User not found"));
 
         Post post = Post.builder()

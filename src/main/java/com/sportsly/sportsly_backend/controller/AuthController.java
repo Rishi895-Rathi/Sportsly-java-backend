@@ -7,6 +7,8 @@ import com.sportsly.sportsly_backend.dto.SignupRequestDTO;
 import com.sportsly.sportsly_backend.dto.UsernameCheckResponseDTO;
 import com.sportsly.sportsly_backend.entity.User;
 import com.sportsly.sportsly_backend.repository.UserRepository;
+import com.sportsly.sportsly_backend.security.JwtService;
+import com.sportsly.sportsly_backend.security.SecurityUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -14,7 +16,6 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.ArrayList;
 import java.util.Optional;
-import java.util.UUID;
 import java.util.regex.Pattern;
 
 @RestController
@@ -30,6 +31,9 @@ public class AuthController {
 
     @Autowired
     private PasswordEncoder passwordEncoder;
+
+    @Autowired
+    private JwtService jwtService;
 
     // Normalizes a raw username by trimming whitespace, stripping leading '@', and converting to lowercase
     private String normalizeUsername(String raw) {
@@ -68,7 +72,7 @@ public class AuthController {
                 .build());
     }
 
-    // Authenticates a user by email or username and returns an auth token with user details
+    // Authenticates a user by email or username using BCrypt verification and returns a signed JWT
     @PostMapping("/login")
     public ResponseEntity<?> login(@RequestBody LoginRequestDTO request) {
         String rawIdentifier = request.getIdentifier();
@@ -93,20 +97,18 @@ public class AuthController {
         }
 
         if (userOpt.isPresent() && userOpt.get().getPassword() != null) {
-            String storedPassword = userOpt.get().getPassword();
-            boolean matches = passwordEncoder.matches(request.getPassword(), storedPassword)
-                    || storedPassword.equals(request.getPassword());
-            if (matches) {
+            User user = userOpt.get();
+            if (passwordEncoder.matches(request.getPassword(), user.getPassword())) {
                 return ResponseEntity.ok(AuthResponseDTO.builder()
-                        .token(UUID.randomUUID().toString())
-                        .user(userOpt.get())
+                        .token(jwtService.generateToken(user))
+                        .user(user)
                         .build());
             }
         }
         return ResponseEntity.status(401).body("Invalid credentials");
     }
 
-    // Registers a new user account after validating username format, uniqueness, and hashing the password
+    // Registers a new user account with BCrypt-hashed password and returns a signed JWT
     @PostMapping("/signup")
     public ResponseEntity<?> signup(@RequestBody SignupRequestDTO request) {
         String email = request.getEmail() != null ? request.getEmail().trim().toLowerCase() : "";
@@ -141,17 +143,15 @@ public class AuthController {
         userRepository.save(user);
 
         return ResponseEntity.ok(AuthResponseDTO.builder()
-                .token(UUID.randomUUID().toString())
+                .token(jwtService.generateToken(user))
                 .user(user)
                 .build());
     }
 
-    // Updates a user's password after verifying their current password and enforcing complexity requirements
+    // Updates the authenticated user's password after verifying their current password via BCrypt
     @PostMapping("/change-password")
     public ResponseEntity<?> changePassword(@RequestBody ChangePasswordRequestDTO request) {
-        if (request.getUserId() == null) {
-            return ResponseEntity.status(401).body("You must be signed in to change your password.");
-        }
+        Long userId = SecurityUtils.requireCurrentUserId();
         if (request.getCurrentPassword() == null || request.getCurrentPassword().isEmpty()
                 || request.getNewPassword() == null || request.getNewPassword().isEmpty()) {
             return ResponseEntity.badRequest().body("Please fill in all password fields.");
@@ -161,15 +161,13 @@ public class AuthController {
             return ResponseEntity.badRequest().body("New password must be at least 8 characters long and contain a number or symbol.");
         }
 
-        Optional<User> userOpt = userRepository.findById(request.getUserId());
+        Optional<User> userOpt = userRepository.findById(userId);
         if (userOpt.isEmpty() || userOpt.get().getPassword() == null) {
             return ResponseEntity.status(404).body("Account not found.");
         }
 
         User user = userOpt.get();
-        boolean isCurrentValid = passwordEncoder.matches(request.getCurrentPassword(), user.getPassword())
-                || user.getPassword().equals(request.getCurrentPassword());
-        if (!isCurrentValid) {
+        if (!passwordEncoder.matches(request.getCurrentPassword(), user.getPassword())) {
             return ResponseEntity.badRequest().body("Current password is incorrect.");
         }
 

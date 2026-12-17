@@ -4,6 +4,7 @@ import com.sportsly.sportsly_backend.entity.Achievement;
 import com.sportsly.sportsly_backend.entity.User;
 import com.sportsly.sportsly_backend.repository.AchievementRepository;
 import com.sportsly.sportsly_backend.repository.UserRepository;
+import com.sportsly.sportsly_backend.security.SecurityUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -28,18 +29,19 @@ public class AchievementController {
         return ResponseEntity.ok(achievementRepository.findByUserOrderByCreatedAtDesc(user));
     }
 
-    // Creates a new achievement (including optional image URL) for a user
+    // Creates a new achievement owned by the authenticated user
     @PostMapping
-    public ResponseEntity<Achievement> addAchievement(@RequestParam Long userId, @RequestBody Achievement achievement) {
-        User user = userRepository.findById(userId).orElseThrow();
+    public ResponseEntity<Achievement> addAchievement(@RequestBody Achievement achievement) {
+        User user = userRepository.findById(SecurityUtils.requireCurrentUserId()).orElseThrow();
         achievement.setUser(user);
         return ResponseEntity.ok(achievementRepository.save(achievement));
     }
 
-    // Updates an existing achievement's title, year, medal, or image URL
+    // Updates an existing achievement after verifying ownership by the authenticated user
     @PutMapping("/{id}")
     public ResponseEntity<Achievement> updateAchievement(@PathVariable Long id, @RequestBody Achievement updatedAchievement) {
         Achievement achievement = achievementRepository.findById(id).orElseThrow();
+        SecurityUtils.assertOwner(achievement.getUser().getId());
         if (updatedAchievement.getTitle() != null) achievement.setTitle(updatedAchievement.getTitle());
         if (updatedAchievement.getYear() != null) achievement.setYear(updatedAchievement.getYear());
         if (updatedAchievement.getMedal() != null) achievement.setMedal(updatedAchievement.getMedal());
@@ -47,10 +49,12 @@ public class AchievementController {
         return ResponseEntity.ok(achievementRepository.save(achievement));
     }
 
-    // Deletes an achievement by its ID
+    // Deletes an achievement after verifying ownership by the authenticated user
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteAchievement(@PathVariable Long id) {
-        achievementRepository.deleteById(id);
+        Achievement achievement = achievementRepository.findById(id).orElseThrow();
+        SecurityUtils.assertOwner(achievement.getUser().getId());
+        achievementRepository.delete(achievement);
         return ResponseEntity.ok().build();
     }
 }

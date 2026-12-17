@@ -7,6 +7,6 @@ import lombok.Data;
 @Data
 @Builder
 public class AuthResponseDTO {
-    private String token; // Mock token for now
+    private String token;
     private User user;
 }

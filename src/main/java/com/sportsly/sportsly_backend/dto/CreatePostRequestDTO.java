@@ -9,5 +9,4 @@ public class CreatePostRequestDTO {
     private String content;
     private String imageUrl;
     private String tournamentName;
-    private Long userId; // For mock authentication
 }

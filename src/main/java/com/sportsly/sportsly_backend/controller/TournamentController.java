@@ -11,6 +11,7 @@ import com.sportsly.sportsly_backend.repository.NotificationRepository;
 import com.sportsly.sportsly_backend.repository.TournamentApplicationRepository;
 import com.sportsly.sportsly_backend.repository.TournamentRepository;
 import com.sportsly.sportsly_backend.repository.UserRepository;
+import com.sportsly.sportsly_backend.security.SecurityUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -49,9 +50,11 @@ public class TournamentController {
         ));
     }
 
-    // Creates a new tournament with default lifecycle and fallback metadata when omitted
+    // Creates a new tournament hosted by the authenticated user with default metadata when omitted
     @PostMapping
     public ResponseEntity<Tournament> createTournament(@RequestBody Tournament tournament) {
+        User organizer = userRepository.findById(SecurityUtils.requireCurrentUserId()).orElseThrow();
+        tournament.setOrganizer(organizer);
         if (tournament.getTitle() == null || tournament.getTitle().isBlank()) {
             tournament.setTitle("Untitled Tournament");
         }
@@ -70,18 +73,16 @@ public class TournamentController {
         if (tournament.getLifecycle() == null) {
             tournament.setLifecycle(TournamentLifecycle.ACTIVE);
         }
-        if (tournament.getOrganizer() != null && tournament.getOrganizer().getId() != null) {
-            tournament.setOrganizer(userRepository.findById(tournament.getOrganizer().getId()).orElse(null));
-        }
         return ResponseEntity.ok(tournamentRepository.save(tournament));
     }
 
-    // Updates an existing tournament's custom questions and lifecycle state
+    // Updates an existing tournament after verifying the authenticated user is the organizer
     @PutMapping("/{tournamentId}")
     public ResponseEntity<Tournament> updateTournament(
             @PathVariable Long tournamentId,
             @RequestBody Tournament tournamentDetails) {
         Tournament tournament = tournamentRepository.findById(tournamentId).orElseThrow();
+        SecurityUtils.assertOwner(tournament.getOrganizer() != null ? tournament.getOrganizer().getId() : null);
         if (tournamentDetails.getCustomQuestions() != null) {
             tournament.setCustomQuestions(tournamentDetails.getCustomQuestions());
         }
@@ -91,24 +92,24 @@ public class TournamentController {
         return ResponseEntity.ok(tournamentRepository.save(tournament));
     }
 
-    // Updates only the lifecycle status of a tournament
+    // Updates only the lifecycle status of a tournament after verifying organizer ownership
     @PutMapping("/{tournamentId}/lifecycle")
     public ResponseEntity<Tournament> updateTournamentLifecycle(
             @PathVariable Long tournamentId,
             @RequestParam String lifecycle) {
         Tournament tournament = tournamentRepository.findById(tournamentId).orElseThrow();
+        SecurityUtils.assertOwner(tournament.getOrganizer() != null ? tournament.getOrganizer().getId() : null);
         tournament.setLifecycle(TournamentLifecycle.valueOf(lifecycle));
         return ResponseEntity.ok(tournamentRepository.save(tournament));
     }
 
-    // Submits a user application to a tournament if they have not already applied
+    // Submits an application for the authenticated user to a tournament if not already applied
     @PostMapping("/{tournamentId}/apply")
     public ResponseEntity<?> applyToTournament(
             @PathVariable Long tournamentId,
-            @RequestParam Long userId,
             @RequestBody(required = false) String answers) {
         Tournament tournament = tournamentRepository.findById(tournamentId).orElseThrow();
-        User user = userRepository.findById(userId).orElseThrow();
+        User user = userRepository.findById(SecurityUtils.requireCurrentUserId()).orElseThrow();
 
         if (applicationRepository.findByTournamentAndUser(tournament, user).isPresent()) {
             return ResponseEntity.badRequest().body("Already applied");
@@ -133,19 +134,25 @@ public class TournamentController {
         return ResponseEntity.ok(saved);
     }
 
-    // Retrieves all applications submitted for a specific tournament
+    // Retrieves all applications for a tournament after verifying the caller is the organizer
     @GetMapping("/{tournamentId}/applications")
     public ResponseEntity<List<TournamentApplication>> getApplications(@PathVariable Long tournamentId) {
         Tournament tournament = tournamentRepository.findById(tournamentId).orElseThrow();
+        SecurityUtils.assertOwner(tournament.getOrganizer() != null ? tournament.getOrganizer().getId() : null);
         return ResponseEntity.ok(applicationRepository.findByTournament(tournament));
     }
 
-    // Updates a tournament application's review status and notifies the applicant when accepted
+    // Updates an application's status after verifying the authenticated user organizes the tournament
     @PostMapping("/applications/{applicationId}/status")
     public ResponseEntity<TournamentApplication> updateApplicationStatus(
             @PathVariable Long applicationId,
             @RequestParam String status) {
         TournamentApplication application = applicationRepository.findById(applicationId).orElseThrow();
+        Long organizerId = application.getTournament() != null && application.getTournament().getOrganizer() != null
+                ? application.getTournament().getOrganizer().getId()
+                : null;
+        SecurityUtils.assertOwner(organizerId);
+
         ApplicationStatus nextStatus = ApplicationStatus.valueOf(status);
         application.setStatus(nextStatus);
         TournamentApplication saved = applicationRepository.save(application);

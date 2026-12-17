@@ -10,9 +10,12 @@ import com.sportsly.sportsly_backend.repository.ConversationParticipantRepositor
 import com.sportsly.sportsly_backend.repository.ConversationRepository;
 import com.sportsly.sportsly_backend.repository.MessageRepository;
 import com.sportsly.sportsly_backend.repository.UserRepository;
+import com.sportsly.sportsly_backend.security.SecurityUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
@@ -46,18 +49,15 @@ public class MessageController {
         return "https://ui-avatars.com/api/?name=" + URLEncoder.encode(name, StandardCharsets.UTF_8) + "&background=random";
     }
 
-    // Retrieves all conversation summaries for a given user
-    @GetMapping("/conversations/{userId}")
-    public ResponseEntity<List<ConversationSummaryDTO>> getConversations(@PathVariable Long userId) {
-        User user = userRepository.findById(userId).orElseThrow();
+    // Builds conversation summary DTOs for all conversations a user participates in
+    private List<ConversationSummaryDTO> buildConversationSummaries(User user) {
         List<ConversationParticipant> memberships = participantRepository.findByUser(user);
-
-        List<ConversationSummaryDTO> summaries = memberships.stream().map(membership -> {
+        return memberships.stream().map(membership -> {
             Conversation conv = membership.getConversation();
             List<ConversationParticipant> participants = participantRepository.findByConversation(conv);
             User other = participants.stream()
                     .map(ConversationParticipant::getUser)
-                    .filter(u -> !u.getId().equals(userId))
+                    .filter(u -> !u.getId().equals(user.getId()))
                     .findFirst()
                     .orElse(null);
 
@@ -75,22 +75,43 @@ public class MessageController {
                     .isGroup(conv.isGroup())
                     .build();
         }).collect(Collectors.toList());
-
-        return ResponseEntity.ok(summaries);
     }
 
-    // Retrieves all messages belonging to a specific conversation ordered chronologically
+    // Retrieves all conversation summaries for the currently authenticated user
+    @GetMapping("/conversations")
+    public ResponseEntity<List<ConversationSummaryDTO>> getMyConversations() {
+        User user = userRepository.findById(SecurityUtils.requireCurrentUserId()).orElseThrow();
+        return ResponseEntity.ok(buildConversationSummaries(user));
+    }
+
+    // Retrieves conversation summaries for a user after verifying ownership by the authenticated caller
+    @GetMapping("/conversations/{userId}")
+    public ResponseEntity<List<ConversationSummaryDTO>> getConversations(@PathVariable Long userId) {
+        SecurityUtils.assertOwner(userId);
+        User user = userRepository.findById(userId).orElseThrow();
+        return ResponseEntity.ok(buildConversationSummaries(user));
+    }
+
+    // Retrieves messages in a conversation after verifying the authenticated user is a participant
     @GetMapping("/conversations/{conversationId}/messages")
     public ResponseEntity<List<Message>> getMessages(@PathVariable Long conversationId) {
+        User currentUser = userRepository.findById(SecurityUtils.requireCurrentUserId()).orElseThrow();
         Conversation conversation = conversationRepository.findById(conversationId).orElseThrow();
+        if (participantRepository.findByConversationAndUser(conversation, currentUser).isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You are not a participant in this conversation");
+        }
         return ResponseEntity.ok(messageRepository.findByConversationOrderByTimestampAsc(conversation));
     }
 
-    // Finds an existing direct conversation between two users or creates a new one
+    // Finds or creates a direct conversation between the authenticated user and the target user
     @PostMapping("/conversations/direct")
-    public ResponseEntity<Conversation> getOrCreateConversation(@RequestParam Long userId1, @RequestParam Long userId2) {
-        User user1 = userRepository.findById(userId1).orElseThrow();
-        User user2 = userRepository.findById(userId2).orElseThrow();
+    public ResponseEntity<Conversation> getOrCreateConversation(@RequestParam Long otherUserId) {
+        Long currentUserId = SecurityUtils.requireCurrentUserId();
+        if (currentUserId.equals(otherUserId)) {
+            return ResponseEntity.badRequest().build();
+        }
+        User user1 = userRepository.findById(currentUserId).orElseThrow();
+        User user2 = userRepository.findById(otherUserId).orElseThrow();
 
         List<ConversationParticipant> user1Convs = participantRepository.findByUser(user1);
         for (ConversationParticipant cp : user1Convs) {
@@ -106,24 +127,29 @@ public class MessageController {
         return ResponseEntity.ok(newConv);
     }
 
-    // Retrieves the direct chat history between two specific users
+    // Retrieves the direct chat history between the authenticated user and another user
     @GetMapping("/conversation")
-    public ResponseEntity<List<Message>> getConversation(@RequestParam Long user1Id, @RequestParam Long user2Id) {
-        User user1 = userRepository.findById(user1Id).orElseThrow();
-        User user2 = userRepository.findById(user2Id).orElseThrow();
+    public ResponseEntity<List<Message>> getConversation(@RequestParam Long otherUserId) {
+        User currentUser = userRepository.findById(SecurityUtils.requireCurrentUserId()).orElseThrow();
+        User otherUser = userRepository.findById(otherUserId).orElseThrow();
 
-        List<Message> messages = messageRepository.findBySenderAndReceiverOrReceiverAndSenderOrderByTimestampAsc(user1, user2, user1, user2);
+        List<Message> messages = messageRepository.findBySenderAndReceiverOrReceiverAndSenderOrderByTimestampAsc(
+                currentUser, otherUser, currentUser, otherUser);
         return ResponseEntity.ok(messages);
     }
 
-    // Sends a message within a conversation or directly between sender and receiver
+    // Sends a message as the authenticated user after verifying conversation membership when applicable
     @PostMapping
     public ResponseEntity<Message> sendMessage(@RequestBody SendMessageDTO request) {
-        User sender = userRepository.findById(request.getSenderId()).orElseThrow();
+        User sender = userRepository.findById(SecurityUtils.requireCurrentUserId()).orElseThrow();
         User receiver = request.getReceiverId() != null ? userRepository.findById(request.getReceiverId()).orElse(null) : null;
-        Conversation conversation = request.getConversationId() != null
-                ? conversationRepository.findById(request.getConversationId()).orElse(null)
-                : null;
+        Conversation conversation = null;
+        if (request.getConversationId() != null) {
+            conversation = conversationRepository.findById(request.getConversationId()).orElseThrow();
+            if (participantRepository.findByConversationAndUser(conversation, sender).isEmpty()) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You are not a participant in this conversation");
+            }
+        }
 
         Message message = Message.builder()
                 .conversation(conversation)

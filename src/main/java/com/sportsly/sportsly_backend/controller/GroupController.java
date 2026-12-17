@@ -7,6 +7,7 @@ import com.sportsly.sportsly_backend.enums.GroupType;
 import com.sportsly.sportsly_backend.repository.GroupMemberRepository;
 import com.sportsly.sportsly_backend.repository.GroupRepository;
 import com.sportsly.sportsly_backend.repository.UserRepository;
+import com.sportsly.sportsly_backend.security.SecurityUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -33,32 +34,28 @@ public class GroupController {
         return ResponseEntity.ok(groupRepository.findAllByOrderByCreatedAtDesc());
     }
 
-    // Creates a new group and registers its creator as an ADMIN member when provided
+    // Creates a new group owned by the authenticated user and registers them as an ADMIN member
     @PostMapping
-    public ResponseEntity<Group> createGroup(@RequestBody Group group, @RequestParam(required = false) Long creatorId) {
+    public ResponseEntity<Group> createGroup(@RequestBody Group group) {
+        User creator = userRepository.findById(SecurityUtils.requireCurrentUserId()).orElseThrow();
         if (group.getGroupType() == null) {
             group.setGroupType("Private".equalsIgnoreCase(group.getType()) ? GroupType.PRIVATE : GroupType.PUBLIC);
         }
-        if (creatorId != null) {
-            User creator = userRepository.findById(creatorId).orElseThrow();
-            group.setCreator(creator);
-        }
+        group.setCreator(creator);
         Group savedGroup = groupRepository.save(group);
-        if (savedGroup.getCreator() != null) {
-            groupMemberRepository.save(GroupMember.builder()
-                    .group(savedGroup)
-                    .user(savedGroup.getCreator())
-                    .role("ADMIN")
-                    .build());
-        }
+        groupMemberRepository.save(GroupMember.builder()
+                .group(savedGroup)
+                .user(creator)
+                .role("ADMIN")
+                .build());
         return ResponseEntity.ok(savedGroup);
     }
 
-    // Adds a user to a group as a regular member if not already enrolled
+    // Enrolls the authenticated user in a group as a regular member if not already joined
     @PostMapping("/{groupId}/join")
-    public ResponseEntity<GroupMember> joinGroup(@PathVariable Long groupId, @RequestParam Long userId) {
+    public ResponseEntity<GroupMember> joinGroup(@PathVariable Long groupId) {
         Group group = groupRepository.findById(groupId).orElseThrow();
-        User user = userRepository.findById(userId).orElseThrow();
+        User user = userRepository.findById(SecurityUtils.requireCurrentUserId()).orElseThrow();
         return ResponseEntity.ok(groupMemberRepository.findByGroupAndUser(group, user)
                 .orElseGet(() -> groupMemberRepository.save(GroupMember.builder()
                         .group(group)
@@ -67,11 +64,11 @@ public class GroupController {
                         .build())));
     }
 
-    // Removes a user from a group's membership list
+    // Removes the authenticated user from a group's membership list
     @DeleteMapping("/{groupId}/leave")
-    public ResponseEntity<Boolean> leaveGroup(@PathVariable Long groupId, @RequestParam Long userId) {
+    public ResponseEntity<Boolean> leaveGroup(@PathVariable Long groupId) {
         Group group = groupRepository.findById(groupId).orElseThrow();
-        User user = userRepository.findById(userId).orElseThrow();
+        User user = userRepository.findById(SecurityUtils.requireCurrentUserId()).orElseThrow();
         groupMemberRepository.findByGroupAndUser(group, user).ifPresent(groupMemberRepository::delete);
         return ResponseEntity.ok(true);
     }
